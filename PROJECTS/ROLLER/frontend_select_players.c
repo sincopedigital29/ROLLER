@@ -310,11 +310,7 @@ int frontend_players_panel_set_selection(int iPlayerCount)
   if (!iFrontendPlayersPanelActive ||
       (iPlayerCount != 1 && iPlayerCount != 2))
     return 0;
-#if defined(IS_WASM)
-  iFrontendPlayersSelectedPlayerType = iPlayerCount == 2 ? 2u : 0u;
-#else
-  iFrontendPlayersSelectedPlayerType = iPlayerCount == 2 ? 2u : 0u;
-#endif
+iFrontendPlayersSelectedPlayerType = iPlayerCount == 2 ? 2u : 0u;
   iFrontendPlayersNetworkStatus = 0;
   return 1;
 }
