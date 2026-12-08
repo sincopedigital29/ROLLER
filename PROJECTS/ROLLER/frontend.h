@@ -77,6 +77,8 @@ int frontend_main_menu_quit_confirm_active(void);
 void frontend_menu_enter(void);
 void frontend_menu_update(void);
 void frontend_menu_resume_from_child(void);
+/* Enable the persistent shell only for the Remastered frontend. */
+void frontend_set_persistent_shell_enabled(int iEnabled);
 void frontend_copy_screens_enter(void);
 void frontend_copy_screens_update(void);
 void frontend_copy_screens_exit(void);
