@@ -1076,6 +1076,7 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
 
   for (int i = 0; i < PERSISTENT_SHELL_NAV_COUNT; ++i) {
     int y = 100 + i * 38;
+    frontend_mouse_register_rect(200 + i, 28, y - 6, 164, 30);
     if (i == iPersistentShellNav) {
       menu_render_fill(mr, 28, y - 5, 164, 28, 0xE7u, pal_addr);
       menu_render_text(mr, 15, ">", font1_ascii, font1_offsets,
@@ -1093,6 +1094,8 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
                      232, 48, 0xFFu, 0u, pal_addr);
     menu_render_text(mr, 15, "PLAYERS", font1_ascii, font1_offsets,
                      232, 102, 0xE7u, 0u, pal_addr);
+    frontend_mouse_register_rect(210, 236, 138, 208, 24);
+    frontend_mouse_register_rect(211, 236, 173, 208, 24);
     if (iPersistentShellLocalPlayers == 1)
       menu_render_fill(mr, 236, 138, 208, 24, 0xE7u, pal_addr);
     else
@@ -1144,6 +1147,21 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
 
 static void frontend_main_menu_handle_persistent_shell_input(void)
 {
+  int iClicked = frontend_mouse_peek_clicked_id();
+  int iHovered = frontend_mouse_take_hovered_id();
+  if (iHovered >= 200 && iHovered < 200 + PERSISTENT_SHELL_NAV_COUNT)
+    iPersistentShellNav = iHovered - 200;
+  if (frontend_mouse_consume_click_anywhere()) {
+    if (iClicked >= 200 && iClicked < 200 + PERSISTENT_SHELL_NAV_COUNT) {
+      iPersistentShellNav = iClicked - 200;
+      if (iPersistentShellNav == PERSISTENT_SHELL_QUIT)
+        iFrontendMainMenuQuitConfirmed = -1;
+    } else if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY &&
+               (iClicked == 210 || iClicked == 211)) {
+      iPersistentShellLocalPlayers = iClicked == 210 ? 1 : 2;
+      (void)frontend_players_panel_set_selection(iPersistentShellLocalPlayers);
+    }
+  }
   while (fatkbhit()) {
     uint8 byKey = fatgetch();
     if (byKey == 27) {
