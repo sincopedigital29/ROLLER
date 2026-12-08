@@ -1151,6 +1151,8 @@ static void frontend_main_menu_handle_persistent_shell_input(void)
         iFrontendMainMenuQuitConfirmed = -1;
       } else if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
         (void)frontend_players_panel_commit();
+        frontend_players_panel_begin();
+        (void)frontend_players_panel_set_selection(iPersistentShellLocalPlayers);
         player_type = iPersistentShellLocalPlayers == 2 ? 2 : 0;
         players = iPersistentShellLocalPlayers;
         sfxsample(SOUND_SAMPLE_BUTTON, 0x8000);
