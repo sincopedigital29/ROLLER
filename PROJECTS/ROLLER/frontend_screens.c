@@ -1805,6 +1805,13 @@ static int frontend_main_menu_update_fade_out(MenuRenderer *mr)
 
 void frontend_menu_enter(void)
 {
+#if defined(IS_WASM)
+  /* The browser build is the Remastered frontend target. Native/Original
+   * builds keep the legacy main-menu renderer and input path. */
+  frontend_set_persistent_shell_enabled(1);
+#else
+  frontend_set_persistent_shell_enabled(0);
+#endif
   start_race = 0;
   time_to_start = 0;
   if (restart_net) {
