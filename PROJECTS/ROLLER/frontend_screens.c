@@ -111,6 +111,7 @@ static int iFrontendMainMenuDiscardFadeInput = 0;
 
 /* Persistent Remastered menu shell. The Original frontend keeps its legacy
  * state machine; this shell is confined to the Remastered frontend entry. */
+static int iPersistentShellEnabled = 0;
 static int iPersistentShellNav = 0;
 static int iPersistentShellLocalPlayers = 1;
 
@@ -810,8 +811,10 @@ static void frontend_main_menu_setup(void)
   pBuf = (uint8 *)trybuffer(300000u);
   front_vga[7] = (tBlockHeader *)pBuf;
   iFrontendMainMenuSelection = 8;
+  if (iPersistentShellEnabled) {
   frontend_players_panel_begin();
   iPersistentShellLocalPlayers = frontend_players_panel_selection() == 2 ? 2 : 1;
+  }
   if (no_mem)
     gfx_size = 1;
   else if (pBuf)
@@ -1217,7 +1220,10 @@ static void frontend_main_menu_draw(void)
   MenuRenderer *mr = GetMenuRenderer();
   frontend_mouse_begin_frame(640, 400);
   menu_render_begin_frame(mr);
-  frontend_main_menu_emit_persistent_shell(mr);
+  if (iPersistentShellEnabled)
+    frontend_main_menu_emit_persistent_shell(mr);
+  else
+    frontend_main_menu_emit_draw(mr);
   menu_render_end_frame(mr);
 }
 
@@ -1903,10 +1909,30 @@ void frontend_menu_update(void)
   frontend_main_menu_apply_same_car_switch();
   print_data = 0;
 
-  frontend_main_menu_handle_persistent_shell_input();
+  if (iPersistentShellEnabled)
+    frontend_main_menu_handle_persistent_shell_input();
+  else {
+    frontend_main_menu_handle_mouse();
+    frontend_main_menu_handle_input();
+  }
   if (eFrontendNextState != eFrontendCurrentState)
     return;
   frontend_main_menu_update_rotation(nFrames);
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void frontend_set_persistent_shell_enabled(int iEnabled)
+{
+  iPersistentShellEnabled = iEnabled != 0;
+  if (iPersistentShellEnabled) {
+    iPersistentShellNav = PERSISTENT_SHELL_LOCAL_PLAY;
+    frontend_players_panel_begin();
+    iPersistentShellLocalPlayers =
+        frontend_players_panel_selection() == 2 ? 2 : 1;
+  } else {
+    frontend_players_panel_cancel();
+  }
 }
 
 //-------------------------------------------------------------------------------------------------
