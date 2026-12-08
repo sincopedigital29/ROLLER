@@ -113,7 +113,6 @@ static int iFrontendMainMenuDiscardFadeInput = 0;
  * state machine; this shell is confined to the Remastered frontend entry. */
 static int iPersistentShellNav = 0;
 static int iPersistentShellLocalPlayers = 1;
-static int iPersistentShellLocalPanelOpen = 0;
 
 enum {
   PERSISTENT_SHELL_LOCAL_PLAY = 0,
@@ -1060,7 +1059,6 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
   static const char *const navLabels[PERSISTENT_SHELL_NAV_COUNT] = {
     "LOCAL PLAY", "ONLINE", "CAMPAIGN CO-OP", "OPTIONS", "EXTRAS", "QUIT"
   };
-  char szPlayerMode[32];
 
   /* High-contrast structure: selection is marked by outline and a text
    * marker, never by hue alone. */
@@ -1093,6 +1091,10 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
                      232, 48, 0xFFu, 0u, pal_addr);
     menu_render_text(mr, 15, "PLAYERS", font1_ascii, font1_offsets,
                      232, 102, 0xE7u, 0u, pal_addr);
+    if (iPersistentShellLocalPlayers == 1)
+      menu_render_fill(mr, 236, 138, 208, 24, 0xE7u, pal_addr);
+    else
+      menu_render_fill(mr, 236, 173, 208, 24, 0xE7u, pal_addr);
     menu_render_text(mr, 15, "1 PLAYER", font1_ascii, font1_offsets,
                      246, 145, iPersistentShellLocalPlayers == 1 ? 0x00u : 0xFFu,
                      0u, pal_addr);
@@ -1100,21 +1102,10 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
                      font1_offsets, 246, 180,
                      iPersistentShellLocalPlayers == 2 ? 0x00u : 0xFFu,
                      0u, pal_addr);
-    if (iPersistentShellLocalPlayers == 1)
-      menu_render_fill(mr, 236, 138, 208, 24, 0xE7u, pal_addr);
-    else
-      menu_render_fill(mr, 236, 173, 208, 24, 0xE7u, pal_addr);
-    /* Redraw the selected label over its outline/fill so focus remains
-     * identifiable in grayscale and without relying on color. */
-    menu_render_text(mr, 15, iPersistentShellLocalPlayers == 1 ? ">" : " ",
-                     font1_ascii, font1_offsets, 238,
-                     iPersistentShellLocalPlayers == 1 ? 145 : 180,
-                     0x00u, 0u, pal_addr);
     menu_render_text(mr, 15, "CAR / TRACK / RACE SETUP", font1_ascii,
                      font1_offsets, 232, 246, 0xFFu, 0u, pal_addr);
     menu_render_text(mr, 15, "NEXT PANEL INTEGRATION", font1_ascii,
                      font1_offsets, 232, 266, 0xE7u, 0u, pal_addr);
-    (void)szPlayerMode;
   } else {
     menu_render_text(mr, 15, navLabels[iPersistentShellNav], font1_ascii,
                      font1_offsets, 232, 48, 0xFFu, 0u, pal_addr);
@@ -1140,6 +1131,46 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
                    230, 382, 0xFFu, 0u, pal_addr);
   menu_render_text(mr, 15, "ESC  BACK", font1_ascii, font1_offsets,
                    480, 382, 0xFFu, 0u, pal_addr);
+}
+
+static void frontend_main_menu_handle_persistent_shell_input(void)
+{
+  while (fatkbhit()) {
+    uint8 byKey = fatgetch();
+    if (byKey == 27) {
+      if (iFrontendMainMenuQuitConfirmed)
+        iFrontendMainMenuQuitConfirmed = 0;
+      else
+        iPersistentShellNav = PERSISTENT_SHELL_LOCAL_PLAY;
+      continue;
+    }
+    if (byKey == 13) {
+      if (iPersistentShellNav == PERSISTENT_SHELL_QUIT) {
+        iFrontendMainMenuQuitConfirmed = -1;
+      } else if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        player_type = iPersistentShellLocalPlayers == 2 ? 2 : 0;
+        players = iPersistentShellLocalPlayers;
+        sfxsample(SOUND_SAMPLE_BUTTON, 0x8000);
+      }
+      continue;
+    }
+    if (byKey == 0) {
+      uint8 byExtendedKey = fatgetch();
+      if (byExtendedKey == 0x48u) {
+        if (iPersistentShellNav > 0)
+          --iPersistentShellNav;
+      } else if (byExtendedKey == 0x50u) {
+        if (iPersistentShellNav < PERSISTENT_SHELL_NAV_COUNT - 1)
+          ++iPersistentShellNav;
+      } else if (byExtendedKey == 0x4Bu &&
+                 iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        iPersistentShellLocalPlayers = 1;
+      } else if (byExtendedKey == 0x4Du &&
+                 iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        iPersistentShellLocalPlayers = 2;
+      }
+    }
+  }
 }
 
 static void frontend_main_menu_draw(void)
@@ -1833,8 +1864,7 @@ void frontend_menu_update(void)
   frontend_main_menu_apply_same_car_switch();
   print_data = 0;
 
-  frontend_main_menu_handle_mouse();
-  frontend_main_menu_handle_input();
+  frontend_main_menu_handle_persistent_shell_input();
   if (eFrontendNextState != eFrontendCurrentState)
     return;
   frontend_main_menu_update_rotation(nFrames);
