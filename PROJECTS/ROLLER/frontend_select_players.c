@@ -35,6 +35,8 @@
 //-------------------------------------------------------------------------------------------------
 
 static unsigned int iFrontendPlayersSelectedPlayerType = 0;
+static int iFrontendPlayersPanelCommittedType = 0;
+static int iFrontendPlayersPanelActive = 0;
 static int iFrontendPlayersNetworkStatus = 0;
 static int iFrontendPlayersNetworkMode = 0;
 static int iFrontendPlayersNetworkSetupFlag = 0;
@@ -282,6 +284,57 @@ static void frontend_players_select_clamp_selection(void)
 }
 
 //-------------------------------------------------------------------------------------------------
+
+/*
+ * Persistent-shell adapter for Local Play. This deliberately exposes only
+ * the local 1P/2P choice; network setup remains owned by the legacy frontend
+ * flow and is never made available to the Web shell.
+ */
+void frontend_players_panel_begin(void)
+{
+  iFrontendPlayersPanelCommittedType = player_type;
+  iFrontendPlayersSelectedPlayerType = (unsigned int)player_type;
+  frontend_players_select_clamp_selection();
+  iFrontendPlayersPanelActive = 1;
+}
+
+int frontend_players_panel_selection(void)
+{
+  if (!iFrontendPlayersPanelActive)
+    return player_type == 2 ? 2 : 0;
+  return iFrontendPlayersSelectedPlayerType == 2 ? 2 : 0;
+}
+
+int frontend_players_panel_set_selection(int iPlayerCount)
+{
+  if (!iFrontendPlayersPanelActive ||
+      (iPlayerCount != 1 && iPlayerCount != 2))
+    return 0;
+  iFrontendPlayersSelectedPlayerType = iPlayerCount == 2 ? 2u : 0u;
+  iFrontendPlayersNetworkStatus = 0;
+  return 1;
+}
+
+int frontend_players_panel_commit(void)
+{
+  if (!iFrontendPlayersPanelActive)
+    return 0;
+  player_type = iFrontendPlayersSelectedPlayerType == 2u ? 2 : 0;
+  iFrontendPlayersPanelCommittedType = player_type;
+  iFrontendPlayersPanelActive = 0;
+  return 1;
+}
+
+void frontend_players_panel_cancel(void)
+{
+  if (!iFrontendPlayersPanelActive)
+    return;
+  iFrontendPlayersSelectedPlayerType =
+      (unsigned int)iFrontendPlayersPanelCommittedType;
+  iFrontendPlayersPanelActive = 0;
+}
+
+/*------------------------------------------------------------------------------------------------*/
 
 static void frontend_players_select_add_cached_slot_nodes(int iSlot)
 {

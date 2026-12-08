@@ -109,6 +109,22 @@ static int iFrontendMainMenuQuitTickTarget = 0;
 static int iFrontendMainMenuNetworkFadeInWait = 0;
 static int iFrontendMainMenuDiscardFadeInput = 0;
 
+/* Persistent Remastered menu shell. The Original frontend keeps its legacy
+ * state machine; this shell is confined to the Remastered frontend entry. */
+static int iPersistentShellEnabled = 0;
+static int iPersistentShellNav = 0;
+static int iPersistentShellLocalPlayers = 1;
+
+enum {
+  PERSISTENT_SHELL_LOCAL_PLAY = 0,
+  PERSISTENT_SHELL_ONLINE,
+  PERSISTENT_SHELL_COOP,
+  PERSISTENT_SHELL_OPTIONS,
+  PERSISTENT_SHELL_EXTRAS,
+  PERSISTENT_SHELL_QUIT,
+  PERSISTENT_SHELL_NAV_COUNT
+};
+
 typedef enum {
   eMAIN_MENU_FADE_OUT_NONE = 0,
   eMAIN_MENU_FADE_OUT_CHILD,
@@ -795,6 +811,10 @@ static void frontend_main_menu_setup(void)
   pBuf = (uint8 *)trybuffer(300000u);
   front_vga[7] = (tBlockHeader *)pBuf;
   iFrontendMainMenuSelection = 8;
+  if (iPersistentShellEnabled) {
+  frontend_players_panel_begin();
+  iPersistentShellLocalPlayers = frontend_players_panel_selection() == 2 ? 2 : 1;
+  }
   if (no_mem)
     gfx_size = 1;
   else if (pBuf)
@@ -1039,12 +1059,171 @@ static void frontend_main_menu_emit_draw(MenuRenderer *mr)
 
 //-------------------------------------------------------------------------------------------------
 
+static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
+{
+  static const char *const navLabels[PERSISTENT_SHELL_NAV_COUNT] = {
+    "LOCAL PLAY", "ONLINE", "CAMPAIGN CO-OP", "OPTIONS", "EXTRAS", "QUIT"
+  };
+
+  /* High-contrast structure: selection is marked by outline and a text
+   * marker, never by hue alone. */
+  menu_render_fill(mr, 0, 0, 640, 400, 0x00u, pal_addr);
+  menu_render_fill(mr, 18, 18, 184, 350, 0x18u, pal_addr);
+  menu_render_fill(mr, 214, 18, 244, 350, 0x10u, pal_addr);
+  menu_render_fill(mr, 470, 18, 152, 350, 0x18u, pal_addr);
+
+  menu_render_text(mr, 15, "FATAL RACING", font1_ascii, font1_offsets,
+                   30, 30, 0xFFu, 0u, pal_addr);
+  menu_render_text(mr, 15, "REBORN", font1_ascii, font1_offsets,
+                   30, 48, 0xE7u, 0u, pal_addr);
+
+  for (int i = 0; i < PERSISTENT_SHELL_NAV_COUNT; ++i) {
+    int y = 100 + i * 38;
+    frontend_mouse_register_rect(200 + i, 28, y - 6, 164, 30);
+    if (i == iPersistentShellNav) {
+      menu_render_fill(mr, 28, y - 5, 164, 28, 0xE7u, pal_addr);
+      menu_render_text(mr, 15, ">", font1_ascii, font1_offsets,
+                       36, y, 0x00u, 0u, pal_addr);
+      menu_render_text(mr, 15, navLabels[i], font1_ascii, font1_offsets,
+                       52, y, 0x00u, 0u, pal_addr);
+    } else {
+      menu_render_text(mr, 15, navLabels[i], font1_ascii, font1_offsets,
+                       42, y, 0xFFu, 0u, pal_addr);
+    }
+  }
+
+  if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+    menu_render_text(mr, 15, "LOCAL PLAY", font1_ascii, font1_offsets,
+                     232, 48, 0xFFu, 0u, pal_addr);
+    menu_render_text(mr, 15, "PLAYERS", font1_ascii, font1_offsets,
+                     232, 102, 0xE7u, 0u, pal_addr);
+    frontend_mouse_register_rect(210, 236, 138, 208, 24);
+    frontend_mouse_register_rect(211, 236, 173, 208, 24);
+    if (iPersistentShellLocalPlayers == 1)
+      menu_render_fill(mr, 236, 138, 208, 24, 0xE7u, pal_addr);
+    else
+      menu_render_fill(mr, 236, 173, 208, 24, 0xE7u, pal_addr);
+    menu_render_text(mr, 15, "1 PLAYER", font1_ascii, font1_offsets,
+                     246, 145, iPersistentShellLocalPlayers == 1 ? 0x00u : 0xFFu,
+                     0u, pal_addr);
+    menu_render_text(mr, 15, "2 PLAYERS - SPLIT SCREEN", font1_ascii,
+                     font1_offsets, 246, 180,
+                     iPersistentShellLocalPlayers == 2 ? 0x00u : 0xFFu,
+                     0u, pal_addr);
+    menu_render_text(mr, 15, "CAR / TRACK / RACE SETUP", font1_ascii,
+                     font1_offsets, 232, 246, 0xFFu, 0u, pal_addr);
+    menu_render_text(mr, 15, "NEXT PANEL INTEGRATION", font1_ascii,
+                     font1_offsets, 232, 266, 0xE7u, 0u, pal_addr);
+  } else {
+    menu_render_text(mr, 15, navLabels[iPersistentShellNav], font1_ascii,
+                     font1_offsets, 232, 48, 0xFFu, 0u, pal_addr);
+    menu_render_text(mr, 15, "PANEL UNDER CONSTRUCTION", font1_ascii,
+                     font1_offsets, 232, 120, 0xE7u, 0u, pal_addr);
+  }
+
+  menu_render_text(mr, 15, "VEHICLE PREVIEW", font1_ascii, font1_offsets,
+                   482, 38, 0xFFu, 0u, pal_addr);
+  if (iFrontendMainMenuBlockIdx >= CAR_DESIGN_AUTO) {
+    if (iFrontendMainMenuBlockIdx == CAR_DESIGN_F1WACK)
+      menu_render_load_car_mesh(mr, CAR_DESIGN_F1WACK, palette);
+    else
+      menu_render_load_car_mesh(mr, iFrontendMainMenuBlockIdx, palette);
+    menu_render_draw_car_preview(
+        mr, iFrontendMainMenuBlockIdx == CAR_DESIGN_F1WACK ? 1280.0f : 1280.0f,
+        iFrontendMainMenuBlockIdx == CAR_DESIGN_F1WACK ? 6000.0f : 2200.0f,
+        Car[0].nYaw, 478, 82, 136, 184);
+  }
+  menu_render_text(mr, 15, "ARROWS  MOVE", font1_ascii, font1_offsets,
+                   30, 382, 0xFFu, 0u, pal_addr);
+  menu_render_text(mr, 15, "ENTER  SELECT", font1_ascii, font1_offsets,
+                   230, 382, 0xFFu, 0u, pal_addr);
+  menu_render_text(mr, 15, "ESC  BACK", font1_ascii, font1_offsets,
+                   480, 382, 0xFFu, 0u, pal_addr);
+  if (iFrontendMainMenuQuitConfirmed) {
+    menu_render_fill(mr, 190, 150, 260, 72, 0xE7u, pal_addr);
+    menu_render_text(mr, 15, "QUIT THE GAME?", font1_ascii, font1_offsets,
+                     210, 166, 0x00u, 0u, pal_addr);
+    menu_render_text(mr, 15, "Y = YES     ESC = NO", font1_ascii,
+                     font1_offsets, 210, 190, 0x00u, 0u, pal_addr);
+  }
+}
+
+static void frontend_main_menu_handle_persistent_shell_input(void)
+{
+  int iClicked = frontend_mouse_peek_clicked_id();
+  int iHovered = frontend_mouse_take_hovered_id();
+  if (iHovered >= 200 && iHovered < 200 + PERSISTENT_SHELL_NAV_COUNT)
+    iPersistentShellNav = iHovered - 200;
+  if (frontend_mouse_consume_click_anywhere()) {
+    if (iClicked >= 200 && iClicked < 200 + PERSISTENT_SHELL_NAV_COUNT) {
+      iPersistentShellNav = iClicked - 200;
+      if (iPersistentShellNav == PERSISTENT_SHELL_QUIT)
+        iFrontendMainMenuQuitConfirmed = -1;
+    } else if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY &&
+               (iClicked == 210 || iClicked == 211)) {
+      iPersistentShellLocalPlayers = iClicked == 210 ? 1 : 2;
+      (void)frontend_players_panel_set_selection(iPersistentShellLocalPlayers);
+    }
+  }
+  while (fatkbhit()) {
+    uint8 byKey = fatgetch();
+    if (byKey == 27) {
+      if (iFrontendMainMenuQuitConfirmed)
+        iFrontendMainMenuQuitConfirmed = 0;
+      else
+        iPersistentShellNav = PERSISTENT_SHELL_LOCAL_PLAY;
+      continue;
+    }
+    if (iFrontendMainMenuQuitConfirmed) {
+      if (byKey == 'y' || byKey == 'Y')
+        frontend_main_menu_handle_quit_confirmation('Y');
+      else
+        iFrontendMainMenuQuitConfirmed = 0;
+      continue;
+    }
+    if (byKey == 13) {
+      if (iPersistentShellNav == PERSISTENT_SHELL_QUIT) {
+        iFrontendMainMenuQuitConfirmed = -1;
+      } else if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        (void)frontend_players_panel_commit();
+        frontend_players_panel_begin();
+        (void)frontend_players_panel_set_selection(iPersistentShellLocalPlayers);
+        player_type = iPersistentShellLocalPlayers == 2 ? 2 : 0;
+        players = iPersistentShellLocalPlayers;
+        sfxsample(SOUND_SAMPLE_BUTTON, 0x8000);
+      }
+      continue;
+    }
+    if (byKey == 0) {
+      uint8 byExtendedKey = fatgetch();
+      if (byExtendedKey == 0x48u) {
+        if (iPersistentShellNav > 0)
+          --iPersistentShellNav;
+      } else if (byExtendedKey == 0x50u) {
+        if (iPersistentShellNav < PERSISTENT_SHELL_NAV_COUNT - 1)
+          ++iPersistentShellNav;
+      } else if (byExtendedKey == 0x4Bu &&
+                 iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        iPersistentShellLocalPlayers = 1;
+        (void)frontend_players_panel_set_selection(1);
+      } else if (byExtendedKey == 0x4Du &&
+                 iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        iPersistentShellLocalPlayers = 2;
+        (void)frontend_players_panel_set_selection(2);
+      }
+    }
+  }
+}
+
 static void frontend_main_menu_draw(void)
 {
   MenuRenderer *mr = GetMenuRenderer();
   frontend_mouse_begin_frame(640, 400);
   menu_render_begin_frame(mr);
-  frontend_main_menu_emit_draw(mr);
+  if (iPersistentShellEnabled)
+    frontend_main_menu_emit_persistent_shell(mr);
+  else
+    frontend_main_menu_emit_draw(mr);
   menu_render_end_frame(mr);
 }
 
@@ -1626,6 +1805,13 @@ static int frontend_main_menu_update_fade_out(MenuRenderer *mr)
 
 void frontend_menu_enter(void)
 {
+#if defined(IS_WASM)
+  /* The browser build is the Remastered frontend target. Native/Original
+   * builds keep the legacy main-menu renderer and input path. */
+  frontend_set_persistent_shell_enabled(1);
+#else
+  frontend_set_persistent_shell_enabled(0);
+#endif
   start_race = 0;
   time_to_start = 0;
   if (restart_net) {
@@ -1730,11 +1916,30 @@ void frontend_menu_update(void)
   frontend_main_menu_apply_same_car_switch();
   print_data = 0;
 
-  frontend_main_menu_handle_mouse();
-  frontend_main_menu_handle_input();
+  if (iPersistentShellEnabled)
+    frontend_main_menu_handle_persistent_shell_input();
+  else {
+    frontend_main_menu_handle_mouse();
+    frontend_main_menu_handle_input();
+  }
   if (eFrontendNextState != eFrontendCurrentState)
     return;
   frontend_main_menu_update_rotation(nFrames);
+}
+
+//-------------------------------------------------------------------------------------------------
+
+void frontend_set_persistent_shell_enabled(int iEnabled)
+{
+  iPersistentShellEnabled = iEnabled != 0;
+  if (iPersistentShellEnabled) {
+    iPersistentShellNav = PERSISTENT_SHELL_LOCAL_PLAY;
+    frontend_players_panel_begin();
+    iPersistentShellLocalPlayers =
+        frontend_players_panel_selection() == 2 ? 2 : 1;
+  } else {
+    frontend_players_panel_cancel();
+  }
 }
 
 //-------------------------------------------------------------------------------------------------

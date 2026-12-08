@@ -77,6 +77,8 @@ int frontend_main_menu_quit_confirm_active(void);
 void frontend_menu_enter(void);
 void frontend_menu_update(void);
 void frontend_menu_resume_from_child(void);
+/* Enable the persistent shell only for the Remastered frontend. */
+void frontend_set_persistent_shell_enabled(int iEnabled);
 void frontend_copy_screens_enter(void);
 void frontend_copy_screens_update(void);
 void frontend_copy_screens_exit(void);
@@ -145,6 +147,12 @@ void frontend_config_web_name_entry_complete(const char *szValue, int iAccepted)
 void frontend_players_select_enter(void);
 void frontend_players_select_update(void);
 void frontend_players_select_exit(void);
+/* Persistent Remastered shell: local 1P/2P selection adapter. */
+void frontend_players_panel_begin(void);
+int frontend_players_panel_selection(void);
+int frontend_players_panel_set_selection(int iPlayerCount);
+int frontend_players_panel_commit(void);
+void frontend_players_panel_cancel(void);
 void frontend_type_select_enter(void);
 void frontend_type_select_update(void);
 void frontend_type_select_exit(void);
