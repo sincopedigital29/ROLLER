@@ -109,6 +109,22 @@ static int iFrontendMainMenuQuitTickTarget = 0;
 static int iFrontendMainMenuNetworkFadeInWait = 0;
 static int iFrontendMainMenuDiscardFadeInput = 0;
 
+/* Persistent Remastered menu shell. The Original frontend keeps its legacy
+ * state machine; this shell is confined to the Remastered frontend entry. */
+static int iPersistentShellNav = 0;
+static int iPersistentShellLocalPlayers = 1;
+static int iPersistentShellLocalPanelOpen = 0;
+
+enum {
+  PERSISTENT_SHELL_LOCAL_PLAY = 0,
+  PERSISTENT_SHELL_ONLINE,
+  PERSISTENT_SHELL_COOP,
+  PERSISTENT_SHELL_OPTIONS,
+  PERSISTENT_SHELL_EXTRAS,
+  PERSISTENT_SHELL_QUIT,
+  PERSISTENT_SHELL_NAV_COUNT
+};
+
 typedef enum {
   eMAIN_MENU_FADE_OUT_NONE = 0,
   eMAIN_MENU_FADE_OUT_CHILD,
@@ -1039,12 +1055,99 @@ static void frontend_main_menu_emit_draw(MenuRenderer *mr)
 
 //-------------------------------------------------------------------------------------------------
 
+static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
+{
+  static const char *const navLabels[PERSISTENT_SHELL_NAV_COUNT] = {
+    "LOCAL PLAY", "ONLINE", "CAMPAIGN CO-OP", "OPTIONS", "EXTRAS", "QUIT"
+  };
+  char szPlayerMode[32];
+
+  /* High-contrast structure: selection is marked by outline and a text
+   * marker, never by hue alone. */
+  menu_render_fill(mr, 0, 0, 640, 400, 0x00u, pal_addr);
+  menu_render_fill(mr, 18, 18, 184, 350, 0x18u, pal_addr);
+  menu_render_fill(mr, 214, 18, 244, 350, 0x10u, pal_addr);
+  menu_render_fill(mr, 470, 18, 152, 350, 0x18u, pal_addr);
+
+  menu_render_text(mr, 15, "FATAL RACING", font1_ascii, font1_offsets,
+                   30, 30, 0xFFu, 0u, pal_addr);
+  menu_render_text(mr, 15, "REBORN", font1_ascii, font1_offsets,
+                   30, 48, 0xE7u, 0u, pal_addr);
+
+  for (int i = 0; i < PERSISTENT_SHELL_NAV_COUNT; ++i) {
+    int y = 100 + i * 38;
+    if (i == iPersistentShellNav) {
+      menu_render_fill(mr, 28, y - 5, 164, 28, 0xE7u, pal_addr);
+      menu_render_text(mr, 15, ">", font1_ascii, font1_offsets,
+                       36, y, 0x00u, 0u, pal_addr);
+      menu_render_text(mr, 15, navLabels[i], font1_ascii, font1_offsets,
+                       52, y, 0x00u, 0u, pal_addr);
+    } else {
+      menu_render_text(mr, 15, navLabels[i], font1_ascii, font1_offsets,
+                       42, y, 0xFFu, 0u, pal_addr);
+    }
+  }
+
+  if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+    menu_render_text(mr, 15, "LOCAL PLAY", font1_ascii, font1_offsets,
+                     232, 48, 0xFFu, 0u, pal_addr);
+    menu_render_text(mr, 15, "PLAYERS", font1_ascii, font1_offsets,
+                     232, 102, 0xE7u, 0u, pal_addr);
+    menu_render_text(mr, 15, "1 PLAYER", font1_ascii, font1_offsets,
+                     246, 145, iPersistentShellLocalPlayers == 1 ? 0x00u : 0xFFu,
+                     0u, pal_addr);
+    menu_render_text(mr, 15, "2 PLAYERS - SPLIT SCREEN", font1_ascii,
+                     font1_offsets, 246, 180,
+                     iPersistentShellLocalPlayers == 2 ? 0x00u : 0xFFu,
+                     0u, pal_addr);
+    if (iPersistentShellLocalPlayers == 1)
+      menu_render_fill(mr, 236, 138, 208, 24, 0xE7u, pal_addr);
+    else
+      menu_render_fill(mr, 236, 173, 208, 24, 0xE7u, pal_addr);
+    /* Redraw the selected label over its outline/fill so focus remains
+     * identifiable in grayscale and without relying on color. */
+    menu_render_text(mr, 15, iPersistentShellLocalPlayers == 1 ? ">" : " ",
+                     font1_ascii, font1_offsets, 238,
+                     iPersistentShellLocalPlayers == 1 ? 145 : 180,
+                     0x00u, 0u, pal_addr);
+    menu_render_text(mr, 15, "CAR / TRACK / RACE SETUP", font1_ascii,
+                     font1_offsets, 232, 246, 0xFFu, 0u, pal_addr);
+    menu_render_text(mr, 15, "NEXT PANEL INTEGRATION", font1_ascii,
+                     font1_offsets, 232, 266, 0xE7u, 0u, pal_addr);
+    (void)szPlayerMode;
+  } else {
+    menu_render_text(mr, 15, navLabels[iPersistentShellNav], font1_ascii,
+                     font1_offsets, 232, 48, 0xFFu, 0u, pal_addr);
+    menu_render_text(mr, 15, "PANEL UNDER CONSTRUCTION", font1_ascii,
+                     font1_offsets, 232, 120, 0xE7u, 0u, pal_addr);
+  }
+
+  menu_render_text(mr, 15, "VEHICLE PREVIEW", font1_ascii, font1_offsets,
+                   482, 38, 0xFFu, 0u, pal_addr);
+  if (iFrontendMainMenuBlockIdx >= CAR_DESIGN_AUTO) {
+    if (iFrontendMainMenuBlockIdx == CAR_DESIGN_F1WACK)
+      menu_render_load_car_mesh(mr, CAR_DESIGN_F1WACK, palette);
+    else
+      menu_render_load_car_mesh(mr, iFrontendMainMenuBlockIdx, palette);
+    menu_render_draw_car_preview(
+        mr, iFrontendMainMenuBlockIdx == CAR_DESIGN_F1WACK ? 1280.0f : 1280.0f,
+        iFrontendMainMenuBlockIdx == CAR_DESIGN_F1WACK ? 6000.0f : 2200.0f,
+        Car[0].nYaw, 478, 82, 136, 184);
+  }
+  menu_render_text(mr, 15, "ARROWS  MOVE", font1_ascii, font1_offsets,
+                   30, 382, 0xFFu, 0u, pal_addr);
+  menu_render_text(mr, 15, "ENTER  SELECT", font1_ascii, font1_offsets,
+                   230, 382, 0xFFu, 0u, pal_addr);
+  menu_render_text(mr, 15, "ESC  BACK", font1_ascii, font1_offsets,
+                   480, 382, 0xFFu, 0u, pal_addr);
+}
+
 static void frontend_main_menu_draw(void)
 {
   MenuRenderer *mr = GetMenuRenderer();
   frontend_mouse_begin_frame(640, 400);
   menu_render_begin_frame(mr);
-  frontend_main_menu_emit_draw(mr);
+  frontend_main_menu_emit_persistent_shell(mr);
   menu_render_end_frame(mr);
 }
 
