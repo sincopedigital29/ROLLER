@@ -810,6 +810,8 @@ static void frontend_main_menu_setup(void)
   pBuf = (uint8 *)trybuffer(300000u);
   front_vga[7] = (tBlockHeader *)pBuf;
   iFrontendMainMenuSelection = 8;
+  frontend_players_panel_begin();
+  iPersistentShellLocalPlayers = frontend_players_panel_selection() == 2 ? 2 : 1;
   if (no_mem)
     gfx_size = 1;
   else if (pBuf)
@@ -1148,6 +1150,7 @@ static void frontend_main_menu_handle_persistent_shell_input(void)
       if (iPersistentShellNav == PERSISTENT_SHELL_QUIT) {
         iFrontendMainMenuQuitConfirmed = -1;
       } else if (iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
+        (void)frontend_players_panel_commit();
         player_type = iPersistentShellLocalPlayers == 2 ? 2 : 0;
         players = iPersistentShellLocalPlayers;
         sfxsample(SOUND_SAMPLE_BUTTON, 0x8000);
@@ -1165,9 +1168,11 @@ static void frontend_main_menu_handle_persistent_shell_input(void)
       } else if (byExtendedKey == 0x4Bu &&
                  iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
         iPersistentShellLocalPlayers = 1;
+        (void)frontend_players_panel_set_selection(1);
       } else if (byExtendedKey == 0x4Du &&
                  iPersistentShellNav == PERSISTENT_SHELL_LOCAL_PLAY) {
         iPersistentShellLocalPlayers = 2;
+        (void)frontend_players_panel_set_selection(2);
       }
     }
   }
