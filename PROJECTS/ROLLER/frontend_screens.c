@@ -1133,6 +1133,13 @@ static void frontend_main_menu_emit_persistent_shell(MenuRenderer *mr)
                    230, 382, 0xFFu, 0u, pal_addr);
   menu_render_text(mr, 15, "ESC  BACK", font1_ascii, font1_offsets,
                    480, 382, 0xFFu, 0u, pal_addr);
+  if (iFrontendMainMenuQuitConfirmed) {
+    menu_render_fill(mr, 190, 150, 260, 72, 0xE7u, pal_addr);
+    menu_render_text(mr, 15, "QUIT THE GAME?", font1_ascii, font1_offsets,
+                     210, 166, 0x00u, 0u, pal_addr);
+    menu_render_text(mr, 15, "Y = YES     ESC = NO", font1_ascii,
+                     font1_offsets, 210, 190, 0x00u, 0u, pal_addr);
+  }
 }
 
 static void frontend_main_menu_handle_persistent_shell_input(void)
@@ -1144,6 +1151,13 @@ static void frontend_main_menu_handle_persistent_shell_input(void)
         iFrontendMainMenuQuitConfirmed = 0;
       else
         iPersistentShellNav = PERSISTENT_SHELL_LOCAL_PLAY;
+      continue;
+    }
+    if (iFrontendMainMenuQuitConfirmed) {
+      if (byKey == 'y' || byKey == 'Y')
+        frontend_main_menu_handle_quit_confirmation('Y');
+      else
+        iFrontendMainMenuQuitConfirmed = 0;
       continue;
     }
     if (byKey == 13) {
